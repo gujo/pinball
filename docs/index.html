@@ -54,8 +54,8 @@ canvas{position:absolute;top:0;left:0;display:block}
   <button id="playbtn">Connect &amp; Play 🤝</button>
   <div id="ctrl"><strong>P</strong> = Pause &nbsp;|&nbsp; 3 Lives &nbsp;|&nbsp; Mobile buttons below</div>
   <div style="margin-top:16px;font-size:.62em;color:#1a4a6a;line-height:1.8">
-    <span style="color:#2a6a8a;font-weight:700">v1.2</span>
-    &nbsp;·&nbsp; Built 2026-03-02 09:41 UTC
+    <span style="color:#2a6a8a;font-weight:700">v1.3</span>
+    &nbsp;·&nbsp; Built 2026-03-02 09:44 UTC
   </div>
 </div>
 
@@ -107,17 +107,19 @@ const PRW = 392;   // plunger lane outer wall x
 const TW  = 82;    // top wall y
 const DIV_TOP = 128; // plunger divider starts here (gap above = kicker zone)
 
-// Flipper pivots
-const FLEN = 80;                        // flipper length
-const LFP  = { x: 142, y: TH - 88 };  // left flip pivot
-const RFP  = { x: 258, y: TH - 88 };  // right flip pivot
-const LA_R = 0.40, LA_U = -0.40;       // left angles (rest, up)
-const RA_R = Math.PI - 0.40, RA_U = Math.PI + 0.40;
+// Flipper pivots — wide apart near walls, tips meet toward center with a drain gap
+const FLEN = 82;                        // flipper length
+const LFP  = { x: 105, y: TH - 85 };  // left flip pivot (near left wall)
+const RFP  = { x: 295, y: TH - 85 };  // right flip pivot (near right wall)
+// Rest angle ~35° below horizontal → tips angle down, leaving ~50px drain gap in center
+// Active angle ~35° above horizontal → tips point up to return ball
+const LA_R = 0.52, LA_U = -0.52;       // left angles (rest=down-right, up=up-right)
+const RA_R = Math.PI - 0.52, RA_U = Math.PI + 0.52;
 
-// Guide walls (lower angled walls that funnel ball to flippers)
+// Guide walls — connect side walls down to flipper pivots
 const guides = [
-  [LW, TH-215, 118, TH-118],   // left guide: wall→left flipper area
-  [RW, TH-215, 282, TH-118],   // right guide: divider→right flipper area
+  [LW,  TH-220, LFP.x, LFP.y],   // left guide: wall → left pivot
+  [RW,  TH-220, RFP.x, RFP.y],   // right guide: divider → right pivot
 ];
 
 // Kicker at top of plunger lane (redirects ball into main field)
