@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Corporate Synergy Pinball™</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#091926;display:flex;flex-direction:column;align-items:center;height:100vh;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#fff;user-select:none}
+#hud{position:fixed;top:0;z-index:20;width:400px;background:linear-gradient(180deg,#0a1929 80%,rgba(10,25,41,0));border-bottom:2px solid #0077b5;padding:6px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hud-l{display:flex;flex-direction:column;gap:2px}
+.hud-score{font-size:1em;font-weight:800;color:#00a0dc;letter-spacing:1px}
+.hud-mult{font-size:.65em;color:#f0a040;font-weight:700;min-height:12px}
+.hud-lives{font-size:1.1em;letter-spacing:2px}
+#wrap{position:relative;margin-top:44px;overflow:hidden;width:400px;flex:1}
+canvas{position:absolute;top:0;left:0;display:block}
+#toasts{position:fixed;top:54px;left:50%;transform:translateX(-50%);width:260px;z-index:30;pointer-events:none;display:flex;flex-direction:column;gap:6px}
+.toast{background:#fff;color:#1a1a1a;border-radius:8px;padding:8px 12px;font-size:.75em;box-shadow:0 4px 16px rgba(0,0,0,.5);border-left:4px solid #0077b5;animation:tIn .25s ease,tOut .4s ease 2.6s forwards;display:flex;align-items:center;gap:6px}
+.toast-name{font-weight:700;color:#0077b5}
+@keyframes tIn{from{transform:translateX(110%);opacity:0}to{transform:none;opacity:1}}
+@keyframes tOut{to{transform:translateX(110%);opacity:0}}
+#ach{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#0077b5,#00a0dc);color:#fff;border-radius:10px;padding:10px 20px;font-weight:700;font-size:.85em;z-index:30;display:none;text-align:center;box-shadow:0 4px 20px rgba(0,119,181,.6);animation:achIn .4s cubic-bezier(.175,.885,.32,1.275)}
+@keyframes achIn{from{transform:translateX(-50%) scale(.7);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+#overlay{position:fixed;inset:0;background:rgba(9,25,38,.96);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+#overlay h1{font-size:1.7em;color:#0077b5;margin-bottom:6px;line-height:1.2}
+#overlay .sub{color:#5a8aaa;font-size:.82em;margin-bottom:18px;line-height:1.7}
+#overlay .tagline{font-style:italic;color:#2a6a9a;font-size:.75em;margin-bottom:22px}
+#playbtn{background:#0077b5;color:#fff;border:none;border-radius:24px;padding:11px 30px;font-size:.95em;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:background .2s}
+#playbtn:hover{background:#005885}
+#controls{font-size:.72em;color:#3a6a8a;margin-top:14px;line-height:2}
+#controls strong{color:#5a9aba}
+#launcher{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:400px;height:44px;z-index:10;display:none;align-items:center;justify-content:center;gap:10px;padding:8px 16px;background:rgba(9,25,38,.9);border-top:1px solid #1a3a5a;font-size:.75em;color:#5a8aaa}
+.btn-flipper{background:#0d3a5a;border:1px solid #0077b5;color:#00a0dc;border-radius:6px;padding:5px 14px;font-size:.9em;font-weight:700;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;transition:background .1s}
+.btn-flipper:active,.btn-flipper.pressed{background:#0077b5;color:#fff}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="hud-l">
+    <div class="hud-score">⚡ <span id="sEl">0</span></div>
+    <div class="hud-mult" id="mEl"></div>
+  </div>
+  <div class="hud-lives" id="lEl">❤️ ❤️ ❤️</div>
+</div>
+
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="toasts"></div>
+<div id="ach"></div>
+
+<div id="overlay">
+  <h1>🏢 Corporate Synergy<br>Pinball™</h1>
+  <div class="sub">
+    <strong style="color:#e8f0f8">Left Shift</strong> = Left Flipper&nbsp;&nbsp;
+    <strong style="color:#e8f0f8">Right Shift</strong> = Right Flipper<br>
+    Hold <strong style="color:#e8f0f8">Space</strong> to charge · release to launch
+  </div>
+  <div class="tagline">"Disrupting the lane. Pivoting the ball. Leveraging gravity."</div>
+  <button id="playbtn">Connect &amp; Play 🤝</button>
+  <div id="controls">
+    Mobile? Use the on-screen buttons below<br>
+    <strong>P</strong> = Pause &nbsp;|&nbsp; 3 Lives
+  </div>
+</div>
+
+<div id="launcher">
+  <button class="btn-flipper" id="btnL" ontouchstart="lDown=true" ontouchend="lDown=false">◀ LEFT</button>
+  <button style="background:#0d3a5a;border:1px solid #3a6a5a;color:#00cc88;border-radius:6px;padding:5px 14px;font-size:.9em;font-weight:700;cursor:pointer" id="btnS">🚀 LAUNCH</button>
+  <button class="btn-flipper" id="btnR" ontouchstart="rDown=true" ontouchend="rDown=false">RIGHT ▶</button>
+</div>
+
+<script>
+// =============================================
+// CORPORATE SYNERGY PINBALL™
+// "Disrupting the playfield at 60fps"
+// =============================================
+
+const W   = 400;
+const TH  = 2500;   // total table height
+
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('wrap');
+
+function resize() {
+  canvas.width  = W;
+  canvas.height = wrap.clientHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// --- Audio Context ---
+let AC;
+function initAudio() {
+  if (AC) return;
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+}
+function beep(f, dur, type='square', vol=0.12, slide=0) {
+  if (!AC) return;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(vol, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+  const o = AC.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f, AC.currentTime);
+  if (slide) o.frequency.linearRampToValueAtTime(slide, AC.currentTime + dur);
+  o.connect(g); g.connect(AC.destination);
+  o.start(); o.stop(AC.currentTime + dur + 0.01);
+}
+const sfxFlipper = () => beep(280, 0.04, 'square', 0.1);
+const sfxBumper  = () => { beep(500, 0.1, 'sine', 0.18); beep(250, 0.06, 'square', 0.08); };
+const sfxDrain   = () => { beep(120, 0.6, 'sawtooth', 0.15, 60); };
+const sfxLaunch  = () => { beep(180, 0.1, 'sine', 0.12); beep(380, 0.08, 'sine', 0.1); };
+const sfxRamp    = () => beep(660, 0.08, 'sine', 0.1);
+
+// --- State ---
+let score = 0, lives = 3, multiplier = 1;
+let gameRunning = false, paused = false;
+let unlockedAch = [];
+
+// --- Camera ---
+let camY = TH - canvas.height;
+
+// --- Ball ---
+const BR = 12;
+let ball = { x: 370, y: 0, vx: 0, vy: 0, active: false };
+
+// --- Plunger ---
+const PLX = 375;        // plunger x (in right lane)
+let plungerPull = 0;
+let plungerCharging = false;
+
+// Reset ball to plunger position
+function resetBall() {
+  ball.x = PLX;
+  ball.y = TH - 180;
+  ball.vx = 0; ball.vy = 0;
+  ball.active = false;
+  plungerPull = 0; plungerCharging = false;
+}
+
+// --- Flippers ---
+// Table inner: left wall x=30, right wall x=390, plunger divider x=345
+const FL = 82;                         // flipper length px
+const LPX = 135, LPY = TH - 85;       // left pivot
+const RPX = 270, RPY = TH - 85;       // right pivot
+
+const LA_REST =  0.40,  LA_UP = -0.40;   // left flipper angles
+const RA_REST = Math.PI - 0.40, RA_UP = Math.PI + 0.40;
+
+let lFlipA = LA_REST, rFlipA = RA_REST;
+let lFlipVel = 0, rFlipVel = 0;
+let lDown = false, rDown = false;
+
+// --- Bumpers ---
+const bumpers = [
+  { x:148, y: 780, r:24, label:'DISRUPT',       pts:100, flash:0 },
+  { x:258, y: 750, r:24, label:'PIVOT',          pts:100, flash:0 },
+  { x:200, y: 920, r:24, label:'LEVERAGE',       pts:150, flash:0 },
+  { x:110, y: 590, r:21, label:'SYNERGY',        pts:120, flash:0 },
+  { x:295, y: 610, r:21, label:'SCALE',          pts:120, flash:0 },
+  { x:200, y: 470, r:28, label:'CIRCLE\nBACK',   pts:250, flash:0 },
+  { x:200, y:1050, r:19, label:'PIVOT\nAGAIN',   pts: 80, flash:0 },
+];
+
+// --- Ramps ---
+const ramps = [
+  { x1:30,  y1:1500, x2:185, y2:1160, label:'HUSTLE LANE',    color:'#ff9900' },
+  { x1:345, y1:1500, x2:215, y2:1160, label:'SYNERGY SLIDE',  color:'#00cc88' },
+];
+
+// --- Guide walls (angled lower walls) ---
+const guides = [
+  { x1:30,  y1:TH-210, x2:108, y2:TH-125 },   // left guide → flipper
+  { x1:345, y1:TH-210, x2:267, y2:TH-125 },   // right guide → flipper
+];
+
+// --- Toasts ---
+const TOASTS = [
+  ['🔔','Chad Brofist','liked your synergy'],
+  ['🤝','AI Thought Leader','wants to connect'],
+  ['📈','Your post','went viral in Corporate Bubble'],
+  ['🚀','You have been','disrupted — in a good way!'],
+  ['💡','Paradigm Shift','is following you'],
+  ['🏆','Synergy Karen','endorsed your pivot skills'],
+  ['📊','Your KPIs','are through the roof!'],
+  ['🎯','Circle-Back Bob','reposted your win'],
+  ['🌐','The Algorithm','sees you, king'],
+  ['💼','New opportunity','aligned with your values'],
+  ['🦁','Grindset Coach','commented: "W move"'],
+  ['🧠','ChatGPT CEO','viewed your profile'],
+  ['☕','Hustle Culture','wants to collaborate'],
+  ['📣','Thought Leadership','Award unlocked!'],
+  ['🤖','Your AI Avatar','just got promoted'],
+  ['✨','Move Fast','Break Things… and score!'],
+];
+
+const ACHIEVEMENTS = [
+  { at:  600, text:'🌟 Rising Star Voice' },
+  { at: 1800, text:'🏆 Top Pinball Voice' },
+  { at: 4000, text:'💎 Pinball Influencer' },
+  { at: 8000, text:'🚀 Disruption Champion' },
+  { at:15000, text:'👑 Chief Synergy Officer' },
+];
+
+// --- Input ---
+const keys = {};
+document.addEventListener('keydown', e => {
+  if (keys[e.code]) return;
+  keys[e.code] = true;
+  if (!gameRunning) return;
+  if (e.code === 'ShiftLeft')  { lDown = true;  sfxFlipper(); }
+  if (e.code === 'ShiftRight') { rDown = true;  sfxFlipper(); }
+  if (e.code === 'Space') { plungerCharging = true; e.preventDefault(); }
+  if (e.code === 'KeyP') paused = !paused;
+});
+document.addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'ShiftLeft')  lDown = false;
+  if (e.code === 'ShiftRight') rDown = false;
+  if (e.code === 'Space') {
+    if (plungerCharging && !ball.active) launchBall();
+    plungerCharging = false;
+    e.preventDefault();
+  }
+});
+
+// Touch buttons
+document.getElementById('btnL').addEventListener('touchstart', e => { e.preventDefault(); lDown = true;  sfxFlipper(); });
+document.getElementById('btnL').addEventListener('touchend',   e => { e.preventDefault(); lDown = false; });
+document.getElementById('btnR').addEventListener('touchstart', e => { e.preventDefault(); rDown = true;  sfxFlipper(); });
+document.getElementById('btnR').addEventListener('touchend',   e => { e.preventDefault(); rDown = false; });
+document.getElementById('btnS').addEventListener('click', () => {
+  if (!ball.active) { plungerPull = 0.9; launchBall(); }
+});
+
+// --- UI helpers ---
+function showToast() {
+  const [ic, nm, msg] = TOASTS[Math.floor(Math.random() * TOASTS.length)];
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.innerHTML = `<span>${ic}</span><span><span class="toast-name">${nm}</span> ${msg}</span>`;
+  const c = document.getElementById('toasts');
+  c.appendChild(d);
+  setTimeout(() => d.remove(), 3100);
+}
+
+function showAch(text) {
+  const el = document.getElementById('ach');
+  el.textContent = text;
+  el.style.display = 'block';
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = 'achIn .4s cubic-bezier(.175,.885,.32,1.275)';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+function updateHUD() {
+  document.getElementById('sEl').textContent = score.toLocaleString();
+  const lifemap = ['💀','❤️','❤️ ❤️','❤️ ❤️ ❤️'];
+  document.getElementById('lEl').textContent = lifemap[Math.max(0,lives)] || '💀';
+  document.getElementById('mEl').textContent = multiplier > 1 ? `×${multiplier} MULTIPLIER` : '';
+}
+
+function addScore(pts) {
+  score += pts * multiplier;
+  updateHUD();
+  for (const a of ACHIEVEMENTS) {
+    if (score >= a.at && !unlockedAch.includes(a.text)) {
+      unlockedAch.push(a.text);
+      showAch(a.text);
+    }
+  }
+}
+
+// --- Physics helpers ---
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function ptOnSeg(px, py, ax, ay, bx, by) {
+  const dx = bx-ax, dy = by-ay, l2 = dx*dx+dy*dy;
+  if (l2 === 0) return { x:ax, y:ay, t:0 };
+  const t = clamp(((px-ax)*dx+(py-ay)*dy)/l2, 0, 1);
+  return { x: ax+t*dx, y: ay+t*dy, t };
+}
+
+function flipperTip(px, py, angle) {
+  return { x: px + Math.cos(angle)*FL, y: py + Math.sin(angle)*FL };
+}
+
+// Circle vs line segment collision; returns true if resolved
+function resolveCircleSeg(bx, by, vx, vy, ax, ay, abx, aby, rest=0.55) {
+  const cp = ptOnSeg(bx, by, ax, ay, abx, aby);
+  const dx = bx-cp.x, dy = by-cp.y;
+  const d = Math.sqrt(dx*dx+dy*dy);
+  if (d < BR && d > 0.001) {
+    const nx = dx/d, ny = dy/d;
+    ball.x = cp.x + nx*(BR+1);
+    ball.y = cp.y + ny*(BR+1);
+    const dot = ball.vx*nx + ball.vy*ny;
+    if (dot < 0) {  // only resolve if approaching
+      ball.vx -= (1+rest)*dot*nx;
+      ball.vy -= (1+rest)*dot*ny;
+    }
+    return true;
+  }
+  return false;
+}
+
+function resolveFlipperSeg(pivX, pivY, angle, angVel) {
+  const tip = flipperTip(pivX, pivY, angle);
+  const cp = ptOnSeg(ball.x, ball.y, pivX, pivY, tip.x, tip.y);
+  const dx = ball.x-cp.x, dy = ball.y-cp.y;
+  const d = Math.sqrt(dx*dx+dy*dy);
+  if (d < BR+3 && d > 0.001) {
+    const nx = dx/d, ny = dy/d;
+    ball.x = cp.x + nx*(BR+4);
+    ball.y = cp.y + ny*(BR+4);
+    const dot = ball.vx*nx + ball.vy*ny;
+    // Angular velocity → linear tip speed → impart to ball
+    const tipBoost = angVel * cp.t * FL * 1.4;
+    ball.vx -= 1.6*dot*nx;
+    ball.vy -= 1.6*dot*ny + tipBoost;
+    const spd = Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+    if (spd > 22) { ball.vx *= 22/spd; ball.vy *= 22/spd; }
+    return true;
+  }
+  return false;
+}
+
+// --- Launch ---
+function launchBall() {
+  if (ball.active) return;
+  sfxLaunch();
+  const pow = Math.max(0.35, plungerPull);
+  ball.vy = -24 * pow;
+  ball.vx = -1.5;
+  ball.active = true;
+}
+
+// --- Game Over ---
+function gameOver() {
+  gameRunning = false;
+  document.getElementById('launcher').style.display = 'none';
+  const ov = document.getElementById('overlay');
+  ov.querySelector('h1').innerHTML = '💀 RESTRUCTURED<br><span style="font-size:.55em;color:#5a8aaa">Your synergy has been right-sized</span>';
+  ov.querySelector('.sub').innerHTML = `<strong style="font-size:1.3em;color:#e8f0f8">${score.toLocaleString()} pts</strong><br><br>Don't worry — failure is just<br>a pivot opportunity. 📊`;
+  ov.querySelector('.tagline').textContent = '"The board has reviewed your performance."';
+  document.getElementById('playbtn').textContent = 'Reconnect & Retry 🔄';
+  ov.style.display = 'flex';
+}
+
+// --- Update ---
+const GRAVITY = 0.32;
+const FLIP_SPEED = 0.16;
+
+function update() {
+  if (!gameRunning || paused) return;
+
+  // Flipper animation
+  const prevLA = lFlipA, prevRA = rFlipA;
+  if (lDown) lFlipA = Math.max(LA_UP,   lFlipA - FLIP_SPEED);
+  else       lFlipA = Math.min(LA_REST,  lFlipA + FLIP_SPEED);
+  if (rDown) rFlipA = Math.min(RA_UP,   rFlipA + FLIP_SPEED);
+  else       rFlipA = Math.max(RA_REST,  rFlipA - FLIP_SPEED);
+  lFlipVel = lFlipA - prevLA;
+  rFlipVel = rFlipA - prevRA;
+
+  // Plunger charging
+  if (plungerCharging && !ball.active) {
+    plungerPull = Math.min(1, plungerPull + 0.025);
+    return;
+  }
+
+  if (!ball.active) return;
+
+  // Physics
+  ball.vy += GRAVITY;
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  // Speed cap
+  const spd = Math.sqrt(ball.vx*ball.vx + ball.vy*ball.vy);
+  if (spd > 24) { ball.vx *= 24/spd; ball.vy *= 24/spd; }
+
+  // Side walls
+  if (ball.x - BR < 30) { ball.x = 30+BR; ball.vx = Math.abs(ball.vx)*0.65; }
+  if (ball.x + BR > 390) { ball.x = 390-BR; ball.vx = -Math.abs(ball.vx)*0.65; }
+  // Top wall
+  if (ball.y - BR < 60) { ball.y = 60+BR; ball.vy = Math.abs(ball.vy)*0.6; }
+
+  // Plunger lane divider (right wall of main field, left wall of plunger lane)
+  // Only applies when ball is at lower half
+  if (ball.y > TH - 700 && ball.x + BR > 345 && ball.x < 390) {
+    ball.x = 345 - BR;
+    ball.vx = -Math.abs(ball.vx)*0.7;
+  }
+
+  // Bumpers
+  for (const b of bumpers) {
+    const dx = ball.x-b.x, dy = ball.y-b.y;
+    const d = Math.sqrt(dx*dx+dy*dy);
+    if (d < BR + b.r + 1 && d > 0.001) {
+      const nx = dx/d, ny = dy/d;
+      ball.x = b.x + nx*(BR+b.r+1.5);
+      ball.y = b.y + ny*(BR+b.r+1.5);
+      const curSpd = Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+      const boost = Math.max(curSpd*1.1, 9);
+      ball.vx = nx*boost;
+      ball.vy = ny*boost;
+      b.flash = 14;
+      addScore(b.pts);
+      showToast();
+      sfxBumper();
+    }
+  }
+
+  // Ramps
+  for (const r of ramps) {
+    if (resolveCircleSeg(ball.x, ball.y, ball.vx, ball.vy, r.x1, r.y1, r.x2, r.y2, 0.5)) {
+      sfxRamp();
+    }
+  }
+
+  // Guide walls
+  for (const g of guides) {
+    resolveCircleSeg(ball.x, ball.y, ball.vx, ball.vy, g.x1, g.y1, g.x2, g.y2, 0.6);
+  }
+
+  // Flippers
+  resolveFlipperSeg(LPX, LPY, lFlipA, lFlipVel);
+  resolveFlipperSeg(RPX, RPY, rFlipA, rFlipVel);
+
+  // Drain
+  if (ball.y > TH + 50) {
+    sfxDrain();
+    lives--;
+    updateHUD();
+    if (lives <= 0) { gameOver(); return; }
+    ball.active = false;
+    setTimeout(resetBall, 800);
+  }
+
+  // Camera follow (smooth)
+  const targetCam = clamp(ball.y - canvas.height * 0.55, 0, TH - canvas.height);
+  camY += (targetCam - camY) * 0.07;
+
+  // Bumper flash decay
+  for (const b of bumpers) if (b.flash > 0) b.flash--;
+}
+
+// --- Drawing ---
+function drawTable() {
+  const VH = canvas.height;
+  ctx.save();
+  ctx.translate(0, -camY);
+
+  // Background
+  const bg = ctx.createLinearGradient(0, camY, 0, camY+VH);
+  bg.addColorStop(0, '#07131e');
+  bg.addColorStop(1, '#0a1f30');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, TH);
+
+  // Subtle grid lines
+  ctx.strokeStyle = 'rgba(0,119,181,.07)';
+  ctx.lineWidth = 1;
+  for (let y = 100; y < TH; y += 150) {
+    ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(390, y); ctx.stroke();
+  }
+  for (let x = 80; x < 390; x += 80) {
+    ctx.beginPath(); ctx.moveTo(x, 60); ctx.lineTo(x, TH-50); ctx.stroke();
+  }
+
+  // --- Walls ---
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#0077b5';
+  ctx.lineWidth = 4;
+  ctx.shadowColor = '#0077b5';
+  ctx.shadowBlur = 10;
+  // Left wall
+  ctx.beginPath(); ctx.moveTo(30, 60); ctx.lineTo(30, TH-210); ctx.stroke();
+  // Right main wall
+  ctx.beginPath(); ctx.moveTo(390, 60); ctx.lineTo(390, TH-210); ctx.stroke();
+  // Top wall
+  ctx.beginPath(); ctx.moveTo(30, 60); ctx.lineTo(390, 60); ctx.stroke();
+  // Plunger lane divider (only lower portion)
+  ctx.shadowBlur = 4;
+  ctx.strokeStyle = '#1a5070';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(345, TH-700); ctx.lineTo(345, TH-200); ctx.stroke();
+
+  // --- Guide walls ---
+  ctx.strokeStyle = '#0077b5'; ctx.lineWidth = 4; ctx.shadowColor = '#0077b5'; ctx.shadowBlur = 8;
+  for (const g of guides) {
+    ctx.beginPath(); ctx.moveTo(g.x1, g.y1); ctx.lineTo(g.x2, g.y2); ctx.stroke();
+  }
+
+  // --- Ramps ---
+  for (const r of ramps) {
+    ctx.strokeStyle = r.color; ctx.lineWidth = 5;
+    ctx.shadowColor = r.color; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
+    if (r.label) {
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillStyle = r.color;
+      const mx = (r.x1+r.x2)/2, my = (r.y1+r.y2)/2;
+      ctx.translate(mx, my);
+      ctx.rotate(Math.atan2(r.y2-r.y1, r.x2-r.x1));
+      ctx.fillText(r.label, -36, -7);
+      ctx.restore();
+    }
+  }
+
+  // --- Bumpers ---
+  for (const b of bumpers) {
+    const fl = b.flash > 0;
+    const col = fl ? '#ffffff' : '#00a0dc';
+    ctx.shadowColor = fl ? '#ffffff' : '#0077b5';
+    ctx.shadowBlur = fl ? 22 : 12;
+    ctx.strokeStyle = col; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = fl ? 'rgba(0,160,220,.85)' : 'rgba(0,119,181,.22)';
+    ctx.fill();
+    ctx.fillStyle = fl ? '#fff' : '#0077b5';
+    ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.arc(b.x, b.y, 5, 0, Math.PI*2); ctx.fill();
+    // Label
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = fl ? '#fff' : '#5a9aba';
+    ctx.font = `bold ${b.r < 22 ? 7 : 8}px sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lines = b.label.split('\n');
+    lines.forEach((ln, i) => {
+      ctx.fillText(ln, b.x, b.y + (i-(lines.length-1)/2)*10);
+    });
+  }
+
+  // --- Flippers ---
+  drawFlipper(LPX, LPY, lFlipA);
+  drawFlipper(RPX, RPY, rFlipA);
+
+  // --- Plunger indicator ---
+  if (!ball.active) {
+    const pullAmt = plungerCharging ? plungerPull : 0;
+    const topY = TH - 80;
+    const botY = TH - 80 + pullAmt * 70;
+    ctx.strokeStyle = '#ff4444'; ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#ff4444'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(PLX, topY); ctx.lineTo(PLX, botY); ctx.stroke();
+    // Power indicator
+    if (pullAmt > 0) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = `hsl(${120-pullAmt*120}, 80%, 55%)`;
+      ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(pullAmt*100)}%`, PLX, topY - 8);
+    }
+  }
+
+  // --- Ball ---
+  {
+    ctx.shadowColor = '#c8e8ff'; ctx.shadowBlur = 16;
+    const bg2 = ctx.createRadialGradient(ball.x-3, ball.y-3, 2, ball.x, ball.y, BR);
+    bg2.addColorStop(0, '#ffffff');
+    bg2.addColorStop(1, '#8ab8cc');
+    ctx.fillStyle = bg2;
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, BR, 0, Math.PI*2); ctx.fill();
+  }
+
+  // --- Decorative table labels ---
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(0,100,160,.12)';
+  ctx.font = 'bold 52px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('LINKEDIN', W/2, 200);
+  ctx.fillText('DISRUPT', W/2, 1300);
+  ctx.fillText('HUSTLE', W/2, 1800);
+
+  ctx.restore();
+
+  // Vignette
+  const vig = ctx.createRadialGradient(W/2, canvas.height/2, canvas.height*0.3, W/2, canvas.height/2, canvas.height*0.8);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, canvas.height);
+
+  // Pause
+  if (paused) {
+    ctx.fillStyle = 'rgba(0,0,0,.6)';
+    ctx.fillRect(0, 0, W, canvas.height);
+    ctx.fillStyle = '#0077b5';
+    ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('⏸ PAUSED', W/2, canvas.height/2);
+    ctx.fillStyle = '#5a8aaa'; ctx.font = '13px sans-serif';
+    ctx.fillText('Press P to resume', W/2, canvas.height/2+32);
+  }
+}
+
+function drawFlipper(px, py, angle) {
+  const tip = flipperTip(px, py, angle);
+  ctx.save();
+  ctx.translate(0, -camY);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 10;
+  ctx.shadowColor = '#00d4ff'; ctx.shadowBlur = 14;
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+  ctx.fillStyle = '#00d4ff'; ctx.shadowBlur = 6;
+  ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+// --- Main loop ---
+let lastT = 0;
+function loop(t) {
+  const dt = t - lastT; lastT = t;
+  update();
+  ctx.clearRect(0, 0, W, canvas.height);
+  drawTable();
+  requestAnimationFrame(loop);
+}
+
+// --- Start ---
+function startGame() {
+  score = 0; lives = 3; multiplier = 1; unlockedAch = [];
+  gameRunning = true; paused = false;
+  camY = TH - canvas.height;
+  resetBall();
+  updateHUD();
+  document.getElementById('launcher').style.display = 'flex';
+}
+
+document.getElementById('playbtn').addEventListener('click', () => {
+  initAudio();
+  document.getElementById('overlay').style.display = 'none';
+  startGame();
+});
+
+document.addEventListener('pointerdown', () => initAudio(), { once: true });
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
